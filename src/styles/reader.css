@@ -10,6 +10,7 @@
 	--reader-text: #1c2530;
 	--reader-line: #dee2e6;
 	--reader-panel: #f8f9fa;
+	--reader-code-bg: #f6f8fa;
 	--reader-muted: #59636e;
 	--reader-shadow: 0 18px 50px rgba(26, 42, 58, 0.16);
 	--reader-shadow-sm: 0 6px 18px rgba(26, 42, 58, 0.12);
@@ -23,6 +24,7 @@ body.dark-mode {
 	--reader-text: #e6eef8;
 	--reader-line: var(--dark-border);
 	--reader-panel: #131c26;
+	--reader-code-bg: #111820;
 	--reader-muted: #a9b8c9;
 	--reader-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
 	--reader-shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.4);
@@ -447,6 +449,7 @@ kbd {
 	max-width: 100%;
 	padding: 1rem;
 	border: 1px solid rgba(127, 127, 127, 0.14);
+	background: var(--reader-code-bg);
 	border-radius: 0.55rem;
 	overflow-x: auto;
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
