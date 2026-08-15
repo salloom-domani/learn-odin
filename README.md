@@ -1,43 +1,50 @@
-# Astro Starter Kit: Minimal
+# Learn Odin
+
+A focused reader for the official [Odin language Overview](https://odin-lang.org/docs/overview/).
+
+The Overview is maintained as MDX in `src/content/odin-overview.mdx`. The reader adds navigation and study tools around it:
+
+- Full-text search (`Cmd/Ctrl+K` or `/`)
+- Hierarchical, scroll-aware contents
+- TanStack Highlight syntax highlighting with a custom Odin tokenizer
+- One-click code copying
+- Persistent highlights and personal notes
+- Reading progress
+- Odin's official light and dark theme
+- Responsive navigation and notes panels
+
+## Run locally
 
 ```sh
-bun create astro@latest -- --template minimal
+bun install
+bun dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+The site is available at `http://localhost:4321`.
 
-## 🚀 Project Structure
+## Content
 
-Inside of your Astro project, you'll see the following folders and files:
+Edit the Overview directly:
 
 ```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
+src/content/odin-overview.mdx
 ```
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+The original section IDs are kept in `src/content/odin-overview-headings.json` so existing fragment links remain stable.
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+## Syntax highlighting
 
-Any static assets, like images, can be placed in the `public/` directory.
+Code fences are highlighted at build time with `@tanstack/highlight`.
 
-## 🧞 Commands
+- Highlighter and custom Odin language: `src/lib/highlight.mjs`
+- Rehype integration: `astro.config.mjs`
+- Theme: TanStack Highlight's adaptive GitHub Light and GitHub Dark themes
 
-All commands are run from the root of the project, from a terminal:
+## Build
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `bun install`             | Installs dependencies                            |
-| `bun dev`             | Starts local dev server at `localhost:4321`      |
-| `bun build`           | Build your production site to `./dist/`          |
-| `bun preview`         | Preview your build locally, before deploying     |
-| `bun astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `bun astro -- --help` | Get help using the Astro CLI                     |
+```sh
+bun run build
+bun run preview
+```
 
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+The production site is static and generated in `dist/`.

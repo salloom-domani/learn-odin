@@ -1,7 +1,8 @@
 # build output
 dist/
-# generated types
+# generated types and local agent artifacts
 .astro/
+.pi-subagents/
 
 # dependencies
 node_modules/
