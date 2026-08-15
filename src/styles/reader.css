@@ -2,7 +2,7 @@
 :root {
 	--reader-header-height: 59px;
 	--reader-sidebar-width: 286px;
-	--reader-notes-width: 350px;
+	--reader-notes-width: 390px;
 	--reader-line: #dee2e6;
 	--reader-panel: #f8f9fa;
 	--reader-muted: #6c757d;
@@ -94,6 +94,7 @@ textarea {
 	gap: 0.25rem;
 	margin-left: auto;
 }
+
 
 .reader-icon-button {
 	position: relative;
@@ -662,16 +663,117 @@ body.notes-open .notes-sidebar {
 }
 
 .notes-instruction {
-	margin: 0.85rem 0 0.7rem;
+	margin: 0.65rem 0 0.8rem;
 	color: var(--reader-muted);
-	font-size: 0.74rem;
+	font-size: 0.72rem;
 	line-height: 1.45;
+}
+
+.notes-controls {
+	display: grid;
+	gap: 0.55rem;
+	padding-bottom: 0.75rem;
+	border-bottom: 1px solid var(--reader-line);
+}
+
+.notes-controls[hidden] {
+	display: none;
+}
+
+.notes-search {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	height: 2.35rem;
+	margin: 0;
+	padding: 0 0.65rem;
+	border: 1px solid var(--reader-line);
+	border-radius: 0.48rem;
+	background: var(--reader-panel);
+	color: var(--reader-muted);
+}
+
+.notes-search:focus-within {
+	border-color: color-mix(in srgb, var(--bs-primary) 55%, var(--reader-line));
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--bs-primary) 12%, transparent);
+}
+
+.notes-search svg {
+	width: 1rem;
+	height: 1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-width: 1.8;
+	flex: 0 0 auto;
+}
+
+.notes-search input {
+	min-width: 0;
+	width: 100%;
+	border: 0;
+	outline: 0;
+	background: transparent;
+	color: inherit;
+	font-size: 0.76rem;
+}
+
+.notes-search input::placeholder {
+	color: var(--reader-muted);
+}
+
+.notes-control-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.notes-filter {
+	display: flex;
+	gap: 0.18rem;
+	padding: 0.16rem;
+	border-radius: 0.4rem;
+	background: var(--reader-panel);
+}
+
+.notes-filter button {
+	padding: 0.3rem 0.46rem;
+	border: 0;
+	border-radius: 0.3rem;
+	background: transparent;
+	color: var(--reader-muted);
+	font-size: 0.66rem;
+	cursor: pointer;
+}
+
+.notes-filter button[aria-pressed="true"] {
+	background: var(--bs-body-bg);
+	color: var(--bs-primary);
+	font-weight: 700;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.notes-sort select {
+	max-width: 7.2rem;
+	padding: 0.32rem 1.55rem 0.32rem 0.45rem;
+	border: 1px solid var(--reader-line);
+	border-radius: 0.35rem;
+	background-color: var(--bs-body-bg);
+	color: var(--reader-muted);
+	font-size: 0.66rem;
+}
+
+.notes-results-summary {
+	min-height: 0.8rem;
+	color: var(--reader-muted);
+	font-size: 0.64rem;
 }
 
 .notes-scroll-region {
 	min-height: 0;
 	flex: 1;
-	margin: 0.8rem -0.25rem 0;
+	margin: 0.65rem -0.25rem 0;
 	padding: 0 0.25rem 1rem;
 	overflow-y: auto;
 	scrollbar-width: thin;
@@ -720,19 +822,38 @@ body.notes-open .notes-sidebar {
 	cursor: pointer;
 }
 
+.note-card-meta,
 .note-card-section,
 .note-card-quote,
-.note-card-text {
+.note-card-text,
+.note-card-warning {
 	display: block;
 }
 
+.note-card-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6rem;
+	margin-bottom: 0.3rem;
+}
+
 .note-card-section {
-	margin-bottom: 0.25rem;
+	min-width: 0;
+	overflow: hidden;
 	color: var(--reader-muted);
 	font-size: 0.61rem;
 	font-weight: 700;
 	letter-spacing: 0.05em;
+	text-overflow: ellipsis;
 	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.note-card-date {
+	flex: 0 0 auto;
+	color: var(--reader-muted);
+	font-size: 0.61rem;
 }
 
 .note-card-quote {
@@ -747,29 +868,35 @@ body.notes-open .notes-sidebar {
 
 .note-card-text {
 	margin-top: 0.42rem;
-	color: var(--reader-muted);
-	font-size: 0.72rem;
-	line-height: 1.45;
+	color: var(--bs-body-color);
+	font-size: 0.75rem;
+	line-height: 1.5;
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+
+.note-card-warning {
+	margin-top: 0.5rem;
+	color: #b45309;
+	font-size: 0.66rem;
+	font-weight: 650;
+}
+
+.note-card.is-orphaned {
+	border-style: dashed;
+}
+
+.note-card.is-orphaned::before {
+	background: #f59e0b;
 }
 
 .note-card-actions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 0.25rem;
-	max-height: 0;
-	margin-top: 0;
-	overflow: hidden;
-	opacity: 0;
-	transition: max-height 140ms ease, margin 140ms ease, opacity 140ms ease;
-}
-
-.note-card.show-actions .note-card-actions,
-.note-card-actions:focus-within {
-	max-height: 2rem;
 	margin-top: 0.45rem;
-	opacity: 1;
+	padding-top: 0.35rem;
+	border-top: 1px solid color-mix(in srgb, var(--reader-line) 65%, transparent);
 }
 
 .note-card-actions button,
@@ -805,11 +932,39 @@ body.notes-open .notes-sidebar {
 	resize: vertical;
 }
 
+.note-editor-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-top: 0.45rem;
+}
+
+.note-editor-colors {
+	display: flex;
+	gap: 0.3rem;
+}
+
+.note-editor-colors button {
+	display: grid;
+	place-items: center;
+	width: 1.45rem;
+	height: 1.45rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: transparent;
+	cursor: pointer;
+}
+
+.note-editor-colors button[aria-pressed="true"] {
+	box-shadow: 0 0 0 2px var(--bs-primary);
+}
+
 .note-editor-actions {
 	display: flex;
 	justify-content: flex-end;
 	gap: 0.3rem;
-	margin-top: 0.4rem;
 }
 
 .note-editor-actions .save-edit {
@@ -855,6 +1010,11 @@ body.notes-open .notes-sidebar {
 	border-top: 1px solid var(--reader-line);
 	color: var(--reader-muted);
 	font-size: 0.66rem;
+}
+
+.notes-footer > span strong {
+	color: #198754;
+	font-weight: 700;
 }
 
 .notes-footer > div {
@@ -1085,8 +1245,7 @@ body.notes-open .notes-sidebar {
 	box-shadow: var(--reader-shadow);
 }
 
-.note-composer[hidden],
-.note-composer-backdrop[hidden] {
+.note-composer[hidden] {
 	display: none;
 }
 
@@ -1183,9 +1342,6 @@ body.notes-open .notes-sidebar {
 	margin-top: 0.75rem;
 }
 
-.note-composer-backdrop {
-	display: none;
-}
 
 .reader-toast {
 	position: fixed;
@@ -1330,14 +1486,6 @@ body.notes-open .notes-sidebar {
 }
 
 @media (max-width: 640px) {
-	.note-composer-backdrop {
-		position: fixed;
-		inset: 0;
-		z-index: 1290;
-		display: block;
-		background: rgba(4, 10, 18, 0.4);
-	}
-
 	.note-composer {
 		inset: auto 0 0 !important;
 		width: 100%;

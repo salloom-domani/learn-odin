@@ -94,7 +94,7 @@ import "../styles/reader.css";
 				</div>
 			</main>
 
-			<aside class="notes-sidebar" id="notes-sidebar" role="dialog" aria-modal="true" aria-labelledby="notes-title" tabindex="-1">
+			<aside class="notes-sidebar" id="notes-sidebar" aria-labelledby="notes-title" tabindex="-1">
 				<div class="notes-header">
 					<div>
 						<span class="eyebrow">Annotations</span>
@@ -104,7 +104,29 @@ import "../styles/reader.css";
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
 					</button>
 				</div>
-				<p class="notes-instruction">Annotations can be highlights alone or include text.</p>
+				<p class="notes-instruction">Your personal study layer, saved automatically on this device.</p>
+				<div class="notes-controls" id="notes-controls">
+					<label class="notes-search" for="notes-search">
+						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+						<input id="notes-search" type="search" placeholder="Search your notes…" autocomplete="off" />
+					</label>
+					<div class="notes-control-row">
+						<div class="notes-filter" role="group" aria-label="Filter annotations">
+							<button type="button" data-notes-filter="all" aria-pressed="true">All</button>
+							<button type="button" data-notes-filter="notes" aria-pressed="false">Notes</button>
+							<button type="button" data-notes-filter="highlights" aria-pressed="false">Highlights</button>
+						</div>
+						<label class="notes-sort">
+							<span class="visually-hidden">Sort annotations</span>
+							<select id="notes-sort" aria-label="Sort annotations">
+								<option value="newest">Newest</option>
+								<option value="oldest">Oldest</option>
+								<option value="document">Document order</option>
+							</select>
+						</label>
+					</div>
+					<div class="notes-results-summary" id="notes-results-summary" aria-live="polite"></div>
+				</div>
 				<div class="notes-scroll-region">
 					<div class="notes-list" id="notes-list"></div>
 					<div class="notes-empty" id="notes-empty">
@@ -114,7 +136,7 @@ import "../styles/reader.css";
 					</div>
 				</div>
 				<footer class="notes-footer">
-					<span>Saved in this browser</span>
+					<span><strong>Auto-saved</strong> in this browser</span>
 					<div>
 						<button type="button" id="export-notes">Export</button>
 						<button type="button" id="import-notes-button">Import</button>
@@ -146,8 +168,7 @@ import "../styles/reader.css";
 		</div>
 
 		<div class="note-hover-preview" id="note-hover-preview" role="tooltip" hidden></div>
-		<div class="note-composer-backdrop" id="note-composer-backdrop" hidden></div>
-		<section class="note-composer" id="note-composer" role="dialog" aria-modal="true" aria-labelledby="note-composer-title" tabindex="-1" hidden>
+		<section class="note-composer" id="note-composer" aria-labelledby="note-composer-title" hidden>
 			<form id="note-form">
 				<div class="dialog-heading">
 					<div>

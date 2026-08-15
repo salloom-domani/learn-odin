@@ -34,6 +34,9 @@ type SearchSection = {
 	text: string;
 };
 
+type NotesFilter = "all" | "notes" | "highlights";
+type NotesSort = "newest" | "oldest" | "document";
+
 const foundArticle = document.querySelector<HTMLElement>(".reader-document article");
 const foundArticleBody = foundArticle?.querySelector<HTMLElement>(".odin-article");
 
@@ -52,7 +55,6 @@ const toc = document.querySelector<HTMLElement>("#overview-toc")!;
 const selectionTools = document.querySelector<HTMLElement>("#selection-tools")!;
 const noteHoverPreview = document.querySelector<HTMLElement>("#note-hover-preview")!;
 const noteComposer = document.querySelector<HTMLElement>("#note-composer")!;
-const noteComposerBackdrop = document.querySelector<HTMLElement>("#note-composer-backdrop")!;
 const noteForm = document.querySelector<HTMLFormElement>("#note-form")!;
 const noteText = document.querySelector<HTMLTextAreaElement>("#note-text")!;
 const selectedQuote = document.querySelector<HTMLElement>("#selected-quote")!;
@@ -65,6 +67,10 @@ const notesEmptyTitle = document.querySelector<HTMLElement>("#notes-empty-title"
 const notesEmptyDetail = document.querySelector<HTMLElement>("#notes-empty-detail")!;
 const noteCount = document.querySelector<HTMLElement>("#note-count")!;
 const mobileNoteCount = document.querySelector<HTMLElement>("#mobile-note-count")!;
+const notesControls = document.querySelector<HTMLElement>("#notes-controls")!;
+const notesSearch = document.querySelector<HTMLInputElement>("#notes-search")!;
+const notesSort = document.querySelector<HTMLSelectElement>("#notes-sort")!;
+const notesResultsSummary = document.querySelector<HTMLElement>("#notes-results-summary")!;
 const importNotesButton = document.querySelector<HTMLButtonElement>("#import-notes-button")!;
 const importNotesInput = document.querySelector<HTMLInputElement>("#import-notes")!;
 const progressBar = document.querySelector<HTMLElement>("#reading-progress-bar")!;
@@ -97,6 +103,7 @@ let activeNoteTimer = 0;
 let lastPanelTrigger: HTMLElement | null = null;
 let lastComposerTrigger: HTMLElement | null = null;
 let lastInlineEditorFocus: HTMLElement | null = null;
+let activeNotesFilter: NotesFilter = "all";
 
 prepareOfficialLinks();
 buildTextIndex();
@@ -109,10 +116,12 @@ updateProgress();
 
 if (!highlightsSupported) {
 	const instruction = document.querySelector<HTMLElement>(".notes-instruction");
-	if (instruction) instruction.textContent = "Text highlights require a browser with the CSS Custom Highlight API.";
-	selectionTools.querySelectorAll<HTMLButtonElement>("button").forEach((button) => {
-		button.disabled = true;
-	});
+	if (instruction) instruction.textContent = "Notes are supported; visible text highlighting is unavailable in this browser.";
+	const highlightButton = selectionTools.querySelector<HTMLButtonElement>('[data-selection-action="highlight"]');
+	if (highlightButton) {
+		highlightButton.disabled = true;
+		highlightButton.title = "Text highlighting is unavailable in this browser";
+	}
 }
 
 function prepareOfficialLinks() {
@@ -495,9 +504,31 @@ function beginEditingNote(note: SavedNote, card: HTMLElement) {
 	form.className = "note-editor";
 	const textarea = document.createElement("textarea");
 	textarea.value = note.note;
-	textarea.placeholder = "Add a note…";
+	textarea.placeholder = "Add a thought, question, or takeaway…";
 	textarea.setAttribute("aria-label", `Edit annotation in ${note.section}`);
 	textarea.setAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
+
+	let selectedColor = note.color;
+	const colorPicker = document.createElement("div");
+	colorPicker.className = "note-editor-colors";
+	colorPicker.setAttribute("role", "group");
+	colorPicker.setAttribute("aria-label", "Highlight color");
+	for (const color of Object.keys(annotationColors) as NoteColor[]) {
+		const button = document.createElement("button");
+		button.type = "button";
+		button.title = `${color[0].toUpperCase()}${color.slice(1)}`;
+		button.setAttribute("aria-label", `Use ${color} highlight`);
+		button.setAttribute("aria-pressed", String(color === selectedColor));
+		const dot = document.createElement("span");
+		dot.className = `color-dot ${color}`;
+		button.append(dot);
+		button.addEventListener("click", () => {
+			selectedColor = color;
+			card.style.setProperty("--note-color", annotationColors[color]);
+			colorPicker.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+		});
+		colorPicker.append(button);
+	}
 
 	const actions = document.createElement("div");
 	actions.className = "note-editor-actions";
@@ -509,7 +540,10 @@ function beginEditingNote(note: SavedNote, card: HTMLElement) {
 	save.className = "save-edit";
 	save.textContent = "Save";
 	actions.append(cancel, save);
-	form.append(textarea, actions);
+	const editorFooter = document.createElement("div");
+	editorFooter.className = "note-editor-footer";
+	editorFooter.append(colorPicker, actions);
+	form.append(textarea, editorFooter);
 	card.replaceChildren(form);
 	textarea.focus();
 	textarea.select();
@@ -527,6 +561,8 @@ function beginEditingNote(note: SavedNote, card: HTMLElement) {
 	form.addEventListener("submit", (event) => {
 		event.preventDefault();
 		note.note = textarea.value.trim();
+		note.color = selectedColor;
+		savePreferredColor(selectedColor);
 		saveNotes();
 		renderNotes();
 		showToast(note.note ? "Note updated." : "Converted to a highlight.");
@@ -552,34 +588,74 @@ function deleteNote(note: SavedNote) {
 	});
 }
 
+function formatNoteDate(timestamp: number) {
+	const date = new Date(timestamp);
+	const today = new Date();
+	const sameYear = date.getFullYear() === today.getFullYear();
+	return new Intl.DateTimeFormat(undefined, {
+		month: "short",
+		day: "numeric",
+		...(sameYear ? {} : { year: "numeric" as const }),
+	}).format(date);
+}
+
+function filteredAndSortedNotes() {
+	const query = notesSearch.value.trim().toLocaleLowerCase();
+	const filtered = notes.filter((note) => {
+		if (activeNotesFilter === "notes" && !note.note) return false;
+		if (activeNotesFilter === "highlights" && note.note) return false;
+		if (!query) return true;
+		return `${note.section}\n${note.quote}\n${note.note}`.toLocaleLowerCase().includes(query);
+	});
+	const sort = notesSort.value as NotesSort;
+	return [...filtered].sort((a, b) => {
+		if (sort === "oldest") return a.createdAt - b.createdAt;
+		if (sort === "document") return (resolveNote(a)?.start ?? a.start) - (resolveNote(b)?.start ?? b.start);
+		return b.createdAt - a.createdAt;
+	});
+}
+
 function renderNotes() {
-	const visibleNotes = notes;
+	const visibleNotes = filteredAndSortedNotes();
 	const fragment = document.createDocumentFragment();
 
 	for (const note of visibleNotes) {
+		const location = resolveNote(note);
 		const card = document.createElement("article");
-		card.className = `note-card ${note.note ? "has-note" : "is-highlight"}`;
+		card.className = `note-card ${note.note ? "has-note" : "is-highlight"}${location ? "" : " is-orphaned"}`;
 		card.dataset.noteId = note.id;
 		card.style.setProperty("--note-color", annotationColors[note.color]);
 
 		const jump = document.createElement("button");
 		jump.className = "note-card-jump";
 		jump.type = "button";
-		jump.setAttribute("aria-label", `Go to annotation in ${note.section}`);
-		jump.setAttribute("aria-keyshortcuts", "Shift+F10");
-		jump.title = "Go to annotation; press Shift+F10 for actions";
+		jump.setAttribute("aria-label", location ? `Go to annotation in ${note.section}` : `Annotation in ${note.section} is no longer attached`);
+		jump.title = location ? "Go to highlighted passage" : "This passage could not be found in the current guide";
+		const meta = document.createElement("span");
+		meta.className = "note-card-meta";
 		const section = document.createElement("span");
 		section.className = "note-card-section";
 		section.textContent = note.section;
+		const date = document.createElement("time");
+		date.className = "note-card-date";
+		date.dateTime = new Date(note.createdAt).toISOString();
+		date.textContent = formatNoteDate(note.createdAt);
+		meta.append(section, date);
 		const quote = document.createElement("span");
 		quote.className = "note-card-quote";
 		quote.textContent = `“${note.quote}”`;
-		jump.append(section, quote);
+		jump.append(meta, quote);
 		if (note.note) {
 			const text = document.createElement("span");
 			text.className = "note-card-text";
 			text.textContent = note.note;
 			jump.append(text);
+		}
+		if (!location) {
+			const warning = document.createElement("span");
+			warning.className = "note-card-warning";
+			warning.textContent = "Passage no longer found";
+			jump.append(warning);
 		}
 		jump.addEventListener("click", () => focusNote(note));
 
@@ -587,7 +663,7 @@ function renderNotes() {
 		actions.className = "note-card-actions";
 		const edit = document.createElement("button");
 		edit.type = "button";
-		edit.textContent = note.note ? "Edit" : "Add note";
+		edit.textContent = note.note ? "Edit note" : "Add note";
 		edit.addEventListener("click", () => beginEditingNote(note, card));
 		const remove = document.createElement("button");
 		remove.className = "delete-note";
@@ -595,29 +671,37 @@ function renderNotes() {
 		remove.textContent = "Delete";
 		remove.addEventListener("click", () => deleteNote(note));
 		actions.append(edit, remove);
-		const revealActions = (event: Event) => {
-			event.preventDefault();
-			notesList.querySelectorAll(".note-card.show-actions").forEach((item) => item.classList.remove("show-actions"));
-			card.classList.add("show-actions");
-		};
-		card.addEventListener("contextmenu", revealActions);
-		jump.addEventListener("keydown", (event) => {
-			if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) revealActions(event);
-		});
 		card.append(jump, actions);
 		fragment.append(card);
 	}
 
 	notesList.replaceChildren(fragment);
+	const hasFilters = Boolean(notesSearch.value.trim()) || activeNotesFilter !== "all";
 	notesEmpty.hidden = visibleNotes.length > 0;
-	notesEmptyTitle.textContent = "No annotations yet";
-	notesEmptyDetail.textContent = "Select text in the article to get started.";
+	notesEmptyTitle.textContent = notes.length && hasFilters ? "No matching annotations" : "No annotations yet";
+	notesEmptyDetail.textContent = notes.length && hasFilters ? "Try another search or filter." : "Select text in the article to highlight it or add a note.";
+	notesControls.hidden = notes.length === 0;
+	notesResultsSummary.textContent = hasFilters || visibleNotes.length !== notes.length
+		? `${visibleNotes.length} of ${notes.length} annotation${notes.length === 1 ? "" : "s"}`
+		: "";
 	noteCount.textContent = String(notes.length);
 	mobileNoteCount.textContent = String(notes.length);
 	mobileNoteCount.hidden = notes.length === 0;
 	renderNoteHighlights();
 	renderNoteMarkers();
 }
+
+notesSearch.addEventListener("input", renderNotes);
+notesSort.addEventListener("change", renderNotes);
+notesControls.querySelectorAll<HTMLButtonElement>("[data-notes-filter]").forEach((button) => {
+	button.addEventListener("click", () => {
+		activeNotesFilter = button.dataset.notesFilter as NotesFilter;
+		notesControls.querySelectorAll<HTMLButtonElement>("[data-notes-filter]").forEach((item) => {
+			item.setAttribute("aria-pressed", String(item === button));
+		});
+		renderNotes();
+	});
+});
 
 function renderNoteMarkers() {
 	noteHoverPreview.hidden = true;
@@ -730,7 +814,7 @@ function openInlineNoteEditor(note: SavedNote, x = noteHoverX, y = noteHoverY) {
 		lastInlineEditorFocus = active instanceof HTMLElement && active !== document.body ? active : readerDocument;
 	}
 	noteHoverPreview.classList.add("is-editing");
-	noteHoverPreview.setAttribute("role", "dialog");
+	noteHoverPreview.setAttribute("role", "group");
 	noteHoverPreview.setAttribute("aria-label", `Edit annotation in ${note.section}`);
 	noteHoverPreview.style.setProperty("--note-color", annotationColors[note.color]);
 
@@ -885,7 +969,6 @@ function openNoteComposer() {
 	noteForm.querySelector<HTMLInputElement>(`input[name="note-color"][value="${preferredNoteColor}"]`)!.checked = true;
 	selectionTools.hidden = true;
 	noteComposer.hidden = false;
-	noteComposerBackdrop.hidden = false;
 	positionNoteComposer();
 	setTimeout(() => noteText.focus(), 0);
 }
@@ -894,7 +977,6 @@ function closeNoteComposer() {
 	const wasOpen = !noteComposer.hidden;
 	const restoreTarget = lastComposerTrigger;
 	noteComposer.hidden = true;
-	noteComposerBackdrop.hidden = true;
 	noteComposer.style.removeProperty("left");
 	noteComposer.style.removeProperty("top");
 	lastComposerTrigger = null;
@@ -976,7 +1058,6 @@ selectionTools.querySelectorAll<HTMLButtonElement>("[data-selection-action]").fo
 
 document.querySelector("#close-note-composer")?.addEventListener("click", closeNoteComposer);
 document.querySelector("#cancel-note")?.addEventListener("click", closeNoteComposer);
-noteComposerBackdrop.addEventListener("click", closeNoteComposer);
 
 noteText.addEventListener("keydown", (event) => {
 	if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -1200,9 +1281,6 @@ function focusableElements(container: HTMLElement) {
 }
 
 function activeKeyboardSurface() {
-	if (noteHoverPreview.classList.contains("is-editing")) return noteHoverPreview;
-	if (!noteComposer.hidden) return noteComposer;
-	if (document.body.classList.contains("notes-open")) return notesSidebar;
 	if (document.body.classList.contains("navigation-open")) return readerSidebar;
 	return null;
 }
@@ -1225,13 +1303,13 @@ document.addEventListener("keydown", (event) => {
 	if ((event.metaKey || event.ctrlKey) && event.key.toLocaleLowerCase() === "k") {
 		event.preventDefault();
 		openSearch();
-	} else if (event.altKey && !event.metaKey && !event.ctrlKey && !isTyping) {
+	} else if (event.altKey && !event.metaKey && !event.ctrlKey) {
 		const shortcut = event.key.toLocaleLowerCase();
-		if (["c", "n", "t", "h", "m"].includes(shortcut)) event.preventDefault();
-		if (shortcut === "c") openPanel("navigation");
-		else if (shortcut === "n") openPanel("notes");
+		if (["c", "n", "t"].includes(shortcut) || (!isTyping && ["h", "m"].includes(shortcut))) event.preventDefault();
+		if (shortcut === "c") togglePanel("navigation");
+		else if (shortcut === "n") togglePanel("notes");
 		else if (shortcut === "t") toggleTheme();
-		else if (shortcut === "h" || shortcut === "m") {
+		else if (!isTyping && (shortcut === "h" || shortcut === "m")) {
 			showSelectionTools();
 			if (!pendingSelection || selectionTools.hidden) return;
 			selectionTools.querySelector<HTMLButtonElement>(`[data-selection-action="${shortcut === "h" ? "highlight" : "note"}"]`)?.click();
@@ -1256,14 +1334,19 @@ document.addEventListener("keydown", (event) => {
 	}
 });
 
+function togglePanel(panel: "navigation" | "notes") {
+	if (document.body.classList.contains(`${panel}-open`)) closePanels();
+	else openPanel(panel);
+}
+
 function openPanel(panel: "navigation" | "notes") {
 	lastPanelTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 	document.body.classList.toggle("navigation-open", panel === "navigation");
 	document.body.classList.toggle("notes-open", panel === "notes");
 	document.querySelector("#open-navigation")?.setAttribute("aria-expanded", String(panel === "navigation"));
 	document.querySelector("#open-notes")?.setAttribute("aria-expanded", String(panel === "notes"));
-	scrim.hidden = false;
-	requestAnimationFrame(() => (panel === "notes" ? notesSidebar : readerSidebar).focus());
+	scrim.hidden = panel === "notes";
+	requestAnimationFrame(() => (panel === "notes" ? notesSearch : readerSidebar).focus());
 }
 
 function closePanels(restoreFocus = true) {
@@ -1276,8 +1359,8 @@ function closePanels(restoreFocus = true) {
 	lastPanelTrigger = null;
 }
 
-document.querySelector("#open-navigation")?.addEventListener("click", () => openPanel("navigation"));
-document.querySelector("#open-notes")?.addEventListener("click", () => openPanel("notes"));
+document.querySelector("#open-navigation")?.addEventListener("click", () => togglePanel("navigation"));
+document.querySelector("#open-notes")?.addEventListener("click", () => togglePanel("notes"));
 document.querySelectorAll("[data-close-panels]").forEach((button) => button.addEventListener("click", () => closePanels()));
 scrim.addEventListener("click", () => closePanels());
 
