@@ -12,8 +12,12 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "deploy": "bun run build && wrangler pages deploy dist --project-name learn-odin --branch main",
     "preview": "astro preview",
     "astro": "astro"
   },
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.123.0"
+  }
 }
