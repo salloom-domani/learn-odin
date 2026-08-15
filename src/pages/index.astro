@@ -21,12 +21,17 @@ import "../styles/reader.css";
 				const saved = localStorage.getItem("theme");
 				const dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 				document.documentElement.classList.toggle("dark-mode", dark);
+				const docked = localStorage.getItem("learn-odin:notes-docked") === "true";
+				if (docked && matchMedia("(min-width: 1200px)").matches) {
+					document.documentElement.classList.add("notes-docked");
+				}
 			} catch {}
 		</script>
 	</head>
 	<body>
 		<script is:inline>
 			document.body.classList.toggle("dark-mode", document.documentElement.classList.contains("dark-mode"));
+			document.body.classList.toggle("notes-open", document.documentElement.classList.contains("notes-docked"));
 		</script>
 		<a class="skip-link" href="#reader-document">Skip to content</a>
 
@@ -40,6 +45,10 @@ import "../styles/reader.css";
 					<div class="reader-header-actions">
 						<button class="reader-icon-button" id="open-search" type="button" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" title="Search (⌘/Ctrl K)">
 							<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+						</button>
+						<button class="reader-icon-button" id="toggle-notes" type="button" aria-label="Toggle notes" aria-controls="notes-sidebar" aria-expanded="false" aria-keyshortcuts="Alt+N" title="Notes (Alt+N)">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z" /><path d="M9 10h6M9 14h6M9 18h4" /></svg>
+							<span class="note-count-badge" id="note-count-badge" hidden>0</span>
 						</button>
 						<button class="reader-icon-button" id="theme-toggle" type="button" aria-label="Toggle Light/Dark Mode" aria-keyshortcuts="Alt+T" title="Toggle theme (Alt+T)">
 							<svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.2A8.5 8.5 0 0 1 8.8 4 8.5 8.5 0 1 0 20 15.2Z" /></svg>
@@ -79,51 +88,40 @@ import "../styles/reader.css";
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
 						<span>Contents</span>
 					</button>
-					<button class="reader-tool-button" id="open-notes" type="button" aria-label="Open notes" aria-controls="notes-sidebar" aria-expanded="false" aria-keyshortcuts="Alt+N" title="Open notes (Alt+N)">
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z" /><path d="M9 10h6M9 14h6M9 18h4" /></svg>
-						<span>Notes</span>
-						<span class="note-count-badge" id="mobile-note-count" hidden>0</span>
-					</button>
 				</div>
-				<div>
-					<article class="col-lg-8 p-4">
-						<div class="odin-article">
-							<OverviewContent />
-						</div>
-					</article>
-				</div>
+				<article>
+					<div class="odin-article">
+						<OverviewContent />
+					</div>
+				</article>
 			</main>
 
 			<aside class="notes-sidebar" id="notes-sidebar" aria-labelledby="notes-title" tabindex="-1">
 				<div class="notes-header">
 					<div>
-						<span class="eyebrow">Annotations</span>
+						<span class="eyebrow">Study layer</span>
 						<h2 id="notes-title">Notes <span id="note-count">0</span></h2>
 					</div>
 					<button class="reader-icon-button close-panel" type="button" data-close-panels aria-label="Close notes">
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
 					</button>
 				</div>
-				<p class="notes-instruction">Your personal study layer, saved automatically on this device.</p>
-				<div class="notes-controls" id="notes-controls">
+				<div class="notes-controls" id="notes-controls" hidden>
 					<label class="notes-search" for="notes-search">
 						<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-						<input id="notes-search" type="search" placeholder="Search your notes…" autocomplete="off" />
+						<input id="notes-search" type="search" placeholder="Filter notes…" autocomplete="off" />
 					</label>
 					<div class="notes-control-row">
 						<div class="notes-filter" role="group" aria-label="Filter annotations">
 							<button type="button" data-notes-filter="all" aria-pressed="true">All</button>
 							<button type="button" data-notes-filter="notes" aria-pressed="false">Notes</button>
-							<button type="button" data-notes-filter="highlights" aria-pressed="false">Highlights</button>
+							<button type="button" data-notes-filter="highlights" aria-pressed="false">Marks</button>
 						</div>
-						<label class="notes-sort">
-							<span class="visually-hidden">Sort annotations</span>
-							<select id="notes-sort" aria-label="Sort annotations">
-								<option value="newest">Newest</option>
-								<option value="oldest">Oldest</option>
-								<option value="document">Document order</option>
-							</select>
-						</label>
+						<select id="notes-sort" aria-label="Sort annotations">
+							<option value="document">In order</option>
+							<option value="newest">Newest</option>
+							<option value="oldest">Oldest</option>
+						</select>
 					</div>
 					<div class="notes-results-summary" id="notes-results-summary" aria-live="polite"></div>
 				</div>
@@ -131,15 +129,16 @@ import "../styles/reader.css";
 					<div class="notes-list" id="notes-list"></div>
 					<div class="notes-empty" id="notes-empty">
 						<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 7h18l7 7v27H12z" /><path d="M30 7v8h7M18 22h13M18 28h13M18 34h8" /></svg>
-						<strong id="notes-empty-title">No annotations yet</strong>
-						<span id="notes-empty-detail">Select text in the article to get started.</span>
+						<strong id="notes-empty-title">Nothing saved yet</strong>
+						<span id="notes-empty-detail">Select any passage to highlight it, or press <kbd>Alt</kbd><kbd>M</kbd> to write a note.</span>
 					</div>
 				</div>
 				<footer class="notes-footer">
-					<span><strong>Auto-saved</strong> in this browser</span>
+					<span><strong>Auto-saved</strong> on this device</span>
 					<div>
-						<button type="button" id="export-notes">Export</button>
-						<button type="button" id="import-notes-button">Import</button>
+						<button type="button" id="copy-notes" title="Copy all notes as Markdown">Copy</button>
+						<button type="button" id="export-notes" title="Download notes as JSON">Export</button>
+						<button type="button" id="import-notes-button" title="Load notes from a JSON export">Import</button>
 						<input id="import-notes" type="file" accept="application/json,.json" hidden />
 					</div>
 				</footer>
@@ -149,50 +148,66 @@ import "../styles/reader.css";
 		<dialog class="command-palette" id="command-palette" aria-label="Search documentation">
 			<div class="command-palette-input">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
-				<input id="command-search" type="search" placeholder="Search documentation…" autocomplete="off" spellcheck="false" aria-label="Search documentation" aria-controls="search-results" />
-				<kbd>Esc</kbd>
+				<input id="command-search" type="search" placeholder="Search the guide, or jump to a section…" autocomplete="off" spellcheck="false" aria-label="Search documentation" aria-controls="search-results" />
 			</div>
-			<div class="search-summary" id="search-summary" aria-live="polite">Type to search</div>
-			<div class="search-results" id="search-results" role="listbox"></div>
+			<div class="search-scroll">
+				<p class="search-group-label" id="search-group-label">Sections</p>
+				<div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
+			</div>
+			<footer class="command-palette-footer">
+				<span class="palette-hints">
+					<span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+					<span><kbd>↵</kbd> open</span>
+					<span><kbd>Esc</kbd> close</span>
+				</span>
+				<span class="search-summary" id="search-summary" aria-live="polite"></span>
+			</footer>
 		</dialog>
 
-		<div class="selection-tools" id="selection-tools" role="toolbar" aria-label="Selection tools" hidden>
-			<button type="button" data-selection-action="highlight" aria-keyshortcuts="Alt+H" title="Highlight selection (Alt+H)">
-				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 16 8-8 4 4-8 8H6zM12 10l4 4M5 21h14" /></svg>
-				Highlight
-			</button>
-			<button type="button" data-selection-action="note" aria-keyshortcuts="Alt+M" title="Add note to selection (Alt+M)">
+		<div class="selection-tools" id="selection-tools" role="toolbar" aria-label="Annotate selection" hidden>
+			<div class="selection-swatches" role="group" aria-label="Highlight colour">
+				<button type="button" data-highlight-color="yellow" aria-label="Highlight yellow" title="Highlight (Alt+H)"><span class="color-dot yellow"></span></button>
+				<button type="button" data-highlight-color="blue" aria-label="Highlight blue" title="Highlight blue"><span class="color-dot blue"></span></button>
+				<button type="button" data-highlight-color="green" aria-label="Highlight green" title="Highlight green"><span class="color-dot green"></span></button>
+			</div>
+			<span class="selection-divider" aria-hidden="true"></span>
+			<button type="button" data-selection-action="note" aria-keyshortcuts="Alt+M" title="Write a note (Alt+M)">
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5zM9 10h6M9 14h6" /></svg>
-				Add note
+				Note
+			</button>
+			<button type="button" data-selection-action="copy" title="Copy selection">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="2" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></svg>
+				<span class="visually-hidden">Copy</span>
 			</button>
 		</div>
 
-		<div class="note-hover-preview" id="note-hover-preview" role="tooltip" hidden></div>
-		<section class="note-composer" id="note-composer" aria-labelledby="note-composer-title" hidden>
+		<div class="note-tooltip" id="note-tooltip" role="tooltip" hidden></div>
+
+		<div class="note-popover" id="note-popover" role="dialog" aria-labelledby="note-popover-title" hidden>
 			<form id="note-form">
-				<div class="dialog-heading">
-					<div>
-						<span class="eyebrow" id="note-composer-title">Selected text</span>
-						<strong id="selected-quote"></strong>
-					</div>
-					<button class="reader-icon-button" id="close-note-composer" type="button" aria-label="Close note composer">
+				<div class="note-popover-head">
+					<span class="eyebrow" id="note-popover-title">New note</span>
+					<button class="reader-icon-button" id="close-note-popover" type="button" aria-label="Close">
 						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
 					</button>
 				</div>
-				<label for="note-text">Your note</label>
-				<textarea id="note-text" rows="4" placeholder="Write what you want to remember…" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
-				<fieldset>
-					<legend>Highlight color</legend>
-					<label><input type="radio" name="note-color" value="yellow" checked /><span class="color-dot yellow"></span><span class="visually-hidden">Yellow</span></label>
-					<label><input type="radio" name="note-color" value="blue" /><span class="color-dot blue"></span><span class="visually-hidden">Blue</span></label>
-					<label><input type="radio" name="note-color" value="green" /><span class="color-dot green"></span><span class="visually-hidden">Green</span></label>
-				</fieldset>
-				<div class="dialog-actions">
-					<button class="btn btn-sm btn-outline-secondary" id="cancel-note" type="button">Cancel</button>
-					<button class="btn btn-sm btn-secondary" id="save-note" type="submit">Save note</button>
+				<blockquote id="note-quote"></blockquote>
+				<label class="visually-hidden" for="note-text">Your note</label>
+				<textarea id="note-text" rows="4" placeholder="What do you want to remember?" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
+				<div class="note-popover-foot">
+					<div class="color-swatches" role="radiogroup" aria-label="Highlight colour">
+						<label><input type="radio" name="note-color" value="yellow" checked /><span class="color-dot yellow"></span><span class="visually-hidden">Yellow</span></label>
+						<label><input type="radio" name="note-color" value="blue" /><span class="color-dot blue"></span><span class="visually-hidden">Blue</span></label>
+						<label><input type="radio" name="note-color" value="green" /><span class="color-dot green"></span><span class="visually-hidden">Green</span></label>
+					</div>
+					<div class="note-popover-actions">
+						<button type="button" id="delete-note" class="danger" hidden>Delete</button>
+						<button type="submit" id="save-note">Save</button>
+					</div>
 				</div>
+				<p class="note-popover-hint"><kbd>Ctrl</kbd><kbd>↵</kbd> to save · <kbd>Esc</kbd> to close</p>
 			</form>
-		</section>
+		</div>
 
 		<div class="reader-toast" id="reader-toast" role="status" aria-live="polite" hidden>
 			<span id="toast-message"></span>
