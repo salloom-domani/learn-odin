@@ -27,6 +27,7 @@ const STORAGE_KEY = "learn-odin:overview-notes:v1";
 const COLOR_KEY = "learn-odin:note-color:v1";
 const DOCK_KEY = "learn-odin:notes-docked";
 const OFFICIAL_ORIGIN = "https://odin-lang.org";
+const OFFICIAL_OVERVIEW_PATH = "/docs/overview";
 
 /** localStorage throws in some privacy modes; nothing here is worth crashing over. */
 function store(key: string, value: string) {
@@ -109,8 +110,17 @@ const emptyDetailMarkup = notesEmptyDetail.innerHTML;
 /* ---------------------------------------------------------------- content */
 
 function prepareOfficialLinks() {
-	articleBody.querySelectorAll<HTMLAnchorElement>('a[href^="/"]').forEach((link) => {
-		link.href = OFFICIAL_ORIGIN + link.getAttribute("href");
+	articleBody.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((link) => {
+		const href = link.getAttribute("href");
+		if (!href) return;
+
+		const target = new URL(href, OFFICIAL_ORIGIN);
+		const path = target.pathname.replace(/\/$/, "");
+		if (target.origin === OFFICIAL_ORIGIN && path === OFFICIAL_OVERVIEW_PATH && target.hash) {
+			link.setAttribute("href", target.hash);
+		} else if (href.startsWith("/")) {
+			link.href = OFFICIAL_ORIGIN + href;
+		}
 	});
 	articleBody.querySelectorAll<HTMLImageElement>('img[src^="/"]').forEach((image) => {
 		image.src = OFFICIAL_ORIGIN + image.getAttribute("src");
