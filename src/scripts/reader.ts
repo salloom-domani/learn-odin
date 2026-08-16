@@ -230,6 +230,65 @@ function rangeOf(start: number, end: number) {
 	}
 }
 
+/** The range's own box, falling back to its element when it measures empty. */
+function rectOfRange(range: Range): DOMRect | null {
+	const rect = range.getBoundingClientRect();
+	if (rect.width || rect.height) return rect;
+	return range.startContainer.parentElement?.getBoundingClientRect() ?? null;
+}
+
+/* ---------------------------------------------------------------- scrolling */
+
+/** Gutter the sticky header reserves, mirroring `scroll-padding-top`. */
+function headerGutter() {
+	const raw = Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+	return Number.isFinite(raw) ? raw : 0;
+}
+
+/** Page offset that puts `rect` where we want it, clamped to the document. */
+function scrollTargetFor(rect: DOMRect, center: boolean) {
+	const gutter = headerGutter();
+	const room = Math.max(0, innerHeight - gutter);
+	const wanted = center ? gutter + Math.max(0, (room - Math.min(rect.height, room)) / 2) : gutter;
+	const max = Math.max(0, document.documentElement.scrollHeight - innerHeight);
+	return Math.max(0, Math.min(max, scrollY + rect.top - wanted));
+}
+
+let flashedHeading: HTMLElement | null = null;
+
+/** Blink a heading so the eye catches it, with none of a focus ring's stickiness. */
+function flashHeading(heading: HTMLElement) {
+	flashedHeading?.classList.remove("is-flashing");
+	heading.classList.remove("is-flashing");
+	void heading.offsetWidth; // Restart the animation when the same heading repeats.
+	heading.classList.add("is-flashing");
+	flashedHeading = heading;
+	heading.addEventListener("animationend", () => heading.classList.remove("is-flashing"), { once: true });
+}
+
+/**
+ * Jump a live target into view, re-measuring until it lands.
+ *
+ * The jump is instant on purpose: animating across the guide is slow and, worse,
+ * anything that reflows on the way leaves the target short of where it was
+ * aimed. Landing takes a couple of measure-and-correct passes because a long
+ * jump can itself change the layout above the target.
+ */
+function reveal(measure: () => DOMRect | null, center: boolean) {
+	const step = () => {
+		const rect = measure();
+		if (!rect) return false;
+		const top = scrollTargetFor(rect, center);
+		// Within a pixel or two is landed; any gap left is the page's own limit.
+		if (Math.abs(top - scrollY) < 2) return false;
+		window.scrollTo({ top, behavior: "auto" });
+		return true;
+	};
+	for (let pass = 0; pass < 3 && step(); pass += 1);
+	// One deferred pass in case the jump itself shifted anything.
+	requestAnimationFrame(() => step());
+}
+
 /** Article-text offset for a DOM range boundary, or null when it is outside the index. */
 function offsetOfBoundary(container: Node, offset: number): number | null {
 	if (container.nodeType === Node.TEXT_NODE) {
@@ -582,11 +641,11 @@ function revealNote(note: SavedNote) {
 		showToast("That passage is no longer in the guide.");
 		return;
 	}
-	range.startContainer.parentElement?.scrollIntoView({ behavior: "smooth", block: "center" });
+	if (!isDocked()) closePanels(false);
+	reveal(() => rectOfRange(range), true);
 	setHighlight("active-note", [range]);
 	window.clearTimeout(flashTimer);
 	flashTimer = window.setTimeout(() => setHighlight("active-note", []), 1600);
-	if (!isDocked()) closePanels(false);
 }
 
 /* ---------------------------------------------------------- note editor */
@@ -1099,17 +1158,21 @@ function resultRow(index: number, section: Section, query: string, hits: number,
 /** Jump to a section, landing on the matched phrase when there is one. */
 function openResult(section: Section, offset: number | null, length: number) {
 	commandPalette.close();
-	const range = offset === null ? null : rangeOf(offset, offset + length);
-	const target = range?.startContainer.parentElement ?? section.heading.element;
-	target.scrollIntoView({ behavior: "smooth", block: range ? "center" : "start" });
-	section.heading.element.tabIndex = -1;
-	section.heading.element.focus({ preventScroll: true });
-	if (range) {
-		setHighlight("active-note", [range]);
-		window.clearTimeout(flashTimer);
-		flashTimer = window.setTimeout(() => setHighlight("active-note", []), 1800);
-	}
+	// Settle the layout before aiming: a closing panel moves the target.
 	if (!isDocked()) closePanels();
+
+	const heading = section.heading.element;
+	const range = offset === null ? null : rangeOf(offset, offset + length);
+	flashHeading(heading);
+
+	if (!range) {
+		reveal(() => heading.getBoundingClientRect(), false);
+		return;
+	}
+	setHighlight("active-note", [range]);
+	window.clearTimeout(flashTimer);
+	flashTimer = window.setTimeout(() => setHighlight("active-note", []), 1800);
+	reveal(() => rectOfRange(range) ?? heading.getBoundingClientRect(), true);
 }
 
 function search(query: string) {

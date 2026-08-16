@@ -402,6 +402,26 @@ kbd {
 	border-radius: 0.3rem;
 }
 
+/* A jump flashes its heading rather than focusing it: a focus ring lingers,
+   a flash says "here" and then gets out of the way. */
+.reader-document .odin-article :is(h2, h3, h4, h5).is-flashing {
+	border-radius: 0.3rem;
+	animation: heading-flash 0.55s ease-in-out 2;
+}
+
+@keyframes heading-flash {
+	0%,
+	100% {
+		background: transparent;
+		box-shadow: 0 0 0 0.35rem transparent;
+	}
+
+	40% {
+		background: color-mix(in srgb, var(--bs-secondary) 30%, transparent);
+		box-shadow: 0 0 0 0.35rem color-mix(in srgb, var(--bs-secondary) 30%, transparent);
+	}
+}
+
 .reader-document .odin-article p,
 .reader-document .odin-article li {
 	max-width: 76ch;
@@ -1483,10 +1503,6 @@ body.notes-open .notes-sidebar {
 .search-result.is-active {
 	background: color-mix(in srgb, var(--bs-primary) 12%, transparent);
 	outline: none;
-}
-
-.search-result.is-active {
-	box-shadow: inset 3px 0 0 var(--bs-primary);
 }
 
 .search-result:hover strong,
