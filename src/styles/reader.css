@@ -1499,18 +1499,17 @@ body.notes-open .notes-sidebar {
 	text-align: center;
 }
 
-.search-result:hover,
+/* Hover has no styling of its own: moving over a row makes it the active one,
+   so `.is-active` is the single source of truth for what Enter will open. */
 .search-result.is-active {
 	background: color-mix(in srgb, var(--bs-primary) 12%, transparent);
 	outline: none;
 }
 
-.search-result:hover strong,
 .search-result.is-active strong {
 	color: var(--bs-primary);
 }
 
-.search-result:hover .search-result-icon,
 .search-result.is-active .search-result-icon {
 	background: var(--bs-primary);
 	color: #fff;

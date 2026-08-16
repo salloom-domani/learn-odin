@@ -1150,7 +1150,11 @@ function resultRow(index: number, section: Section, query: string, hits: number,
 		button.append(count);
 	}
 
-	button.addEventListener("pointerenter", () => setActiveResult(index));
+	// `pointermove`, not `pointerenter`: a row appearing under a resting cursor
+	// counts as an enter, which would steal the selection the moment we open.
+	button.addEventListener("pointermove", () => {
+		if (activeResult !== index) setActiveResult(index);
+	});
 	button.addEventListener("click", () => openResult(section, at >= 0 ? section.bodyStart + at : null, query.length));
 	return button;
 }
@@ -1223,6 +1227,7 @@ function openSearch() {
 	if (!isDocked()) closePanels(false);
 	if (!commandPalette.open) commandPalette.showModal();
 	if (!searchResults.childElementCount) search("");
+	setActiveResult(0);
 	searchInput.select();
 }
 
